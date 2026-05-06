@@ -1,8 +1,13 @@
+import { noiseOverlay } from "./noise";
+
 const API_BASE = "/api";
 
 let chaosLevel = 0;
 const MAX_CHAOS = 5;
 const history: Array<{ q: string; a: string }> = [];
+
+// Boot the noise overlay immediately — always on
+noiseOverlay.enable();
 
 const el = {
   input:           document.getElementById("questionInput") as HTMLTextAreaElement,
@@ -15,7 +20,6 @@ const el = {
   historySection:  document.getElementById("historySection") as HTMLElement,
   historyList:     document.getElementById("historyList") as HTMLElement,
   chaosCounter:    document.getElementById("chaosCounter") as HTMLElement,
-  noiseOverlay:    document.getElementById("noiseOverlay") as HTMLElement,
   oracleTitle:     document.getElementById("oracleTitle") as HTMLElement,
   glitchOverlay:   document.getElementById("glitchOverlay") as HTMLElement,
   orb:             document.getElementById("cursorOrb") as HTMLElement,
@@ -347,7 +351,9 @@ function applyDecay() {
   root.style.setProperty("--bg-b", "0");
   root.style.setProperty("--scanline-opacity", String(0.06 + ratio * 0.22));
 
-  el.noiseOverlay.style.opacity = String(ratio * 0.14);
+  // Scale noise and scanline intensity with chaos level
+  noiseOverlay.setIntensity(0.06 + ratio * 0.22);
+  noiseOverlay.setScanlineIntensity(0.4 + ratio * 0.6);
 
   const bars = "█".repeat(chaosLevel) + "░".repeat(MAX_CHAOS - chaosLevel);
   el.chaosCounter.textContent = `[CHAOS LEVEL: ${chaosLevel}/${MAX_CHAOS} ${bars}]`;
