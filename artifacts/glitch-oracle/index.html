@@ -696,9 +696,104 @@
 
     ::-webkit-scrollbar { width: 4px; }
     ::-webkit-scrollbar-thumb { background: rgba(191,95,255,0.3); }
+
+    /* ═══════════════════════════════════════════════
+       PARTICLE CANVAS
+    ═══════════════════════════════════════════════ */
+    #particleCanvas {
+      position: fixed;
+      top: 0; left: 0;
+      width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 99994;
+    }
+
+    /* ═══════════════════════════════════════════════
+       GHOST CURSOR CLONE
+    ═══════════════════════════════════════════════ */
+    .cursor-ghost {
+      position: fixed;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 99993;
+      transform: translate(-50%, -50%);
+      mix-blend-mode: screen;
+      animation: ghostFade 0.5s ease-out forwards;
+    }
+
+    @keyframes ghostFade {
+      0%   { opacity: 0.7; filter: hue-rotate(0deg) brightness(1.5); }
+      30%  { opacity: 0.5; filter: hue-rotate(60deg) brightness(2); transform: translate(calc(-50% + 12px), calc(-50% - 8px)); }
+      60%  { opacity: 0.25; filter: hue-rotate(140deg) brightness(1); transform: translate(calc(-50% - 6px), calc(-50% + 14px)); }
+      100% { opacity: 0; filter: hue-rotate(200deg); transform: translate(calc(-50% + 20px), calc(-50% - 5px)); }
+    }
+
+    /* ═══════════════════════════════════════════════
+       GLITCHY POPUP MESSAGES
+    ═══════════════════════════════════════════════ */
+    .glitch-popup {
+      position: fixed;
+      font-family: 'Share Tech Mono', 'Courier New', monospace;
+      font-size: 0.72rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      padding: 7px 14px;
+      border: 1px solid;
+      pointer-events: none;
+      z-index: 99992;
+      white-space: nowrap;
+      animation: popupLife var(--popup-dur, 2.8s) steps(1) forwards;
+    }
+
+    .glitch-popup::before {
+      content: attr(data-text);
+      position: absolute;
+      top: 7px; left: 14px;
+      color: #ff002260;
+      animation: popupRgbR var(--popup-dur, 2.8s) steps(1) forwards;
+    }
+
+    .glitch-popup::after {
+      content: attr(data-text);
+      position: absolute;
+      top: 7px; left: 14px;
+      color: #00ffff50;
+      animation: popupRgbC var(--popup-dur, 2.8s) steps(1) forwards;
+    }
+
+    @keyframes popupLife {
+      0%   { opacity: 0; transform: skewX(0deg) scaleX(1); clip-path: polygon(0 0,0 0,0 100%,0 100%); }
+      4%   { opacity: 1; clip-path: polygon(0 0,100% 0,100% 100%,0 100%); }
+      6%   { opacity: 0.2; transform: skewX(-4deg) translateX(5px); }
+      8%   { opacity: 1; transform: skewX(0deg); }
+      75%  { opacity: 1; transform: skewX(0deg); filter: none; }
+      78%  { opacity: 0; transform: skewX(6deg) translateX(-10px); filter: brightness(2); }
+      80%  { opacity: 1; transform: skewX(-2deg) translateX(4px); }
+      83%  { opacity: 0; transform: scaleX(1.04); }
+      86%  { opacity: 0.6; transform: skewX(3deg); filter: hue-rotate(60deg); }
+      89%  { opacity: 0; }
+      92%  { opacity: 0.3; transform: skewX(-5deg) translateX(8px); }
+      96%  { opacity: 0; }
+      100% { opacity: 0; }
+    }
+
+    @keyframes popupRgbR {
+      0%,3%   { opacity: 0; }
+      4%,74%  { opacity: 1; transform: translate(3px, 0); clip-path: polygon(0 30%, 100% 30%, 100% 60%, 0 60%); }
+      75%,100%{ opacity: 0; }
+    }
+
+    @keyframes popupRgbC {
+      0%,3%   { opacity: 0; }
+      4%,74%  { opacity: 1; transform: translate(-3px, 0); clip-path: polygon(0 55%, 100% 55%, 100% 85%, 0 85%); }
+      75%,100%{ opacity: 0; }
+    }
   </style>
 </head>
 <body>
+  <!-- Particle trail canvas -->
+  <canvas id="particleCanvas"></canvas>
+
   <!-- Cursor orb -->
   <div id="cursorOrb"></div>
 

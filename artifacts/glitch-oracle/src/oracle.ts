@@ -19,7 +19,90 @@ const el = {
   oracleTitle:     document.getElementById("oracleTitle") as HTMLElement,
   glitchOverlay:   document.getElementById("glitchOverlay") as HTMLElement,
   orb:             document.getElementById("cursorOrb") as HTMLElement,
+  canvas:          document.getElementById("particleCanvas") as HTMLCanvasElement,
 };
+
+/* ═══════════════════════════════════════════════
+   PARTICLE TRAIL — canvas-based, performance-first
+═══════════════════════════════════════════════ */
+const ctx = el.canvas.getContext("2d")!;
+
+// Palette: neon purple, green, red, cyan, white
+const PARTICLE_COLORS = [
+  [191, 95, 255],   // purple
+  [57, 255, 20],    // green
+  [255, 34, 68],    // red
+  [0, 220, 255],    // cyan
+  [255, 200, 255],  // soft white-pink
+];
+
+interface Particle {
+  x: number; y: number;
+  vx: number; vy: number;
+  size: number;
+  life: number;       // 1 → 0
+  decay: number;      // life reduction per frame
+  r: number; g: number; b: number;
+}
+
+const particles: Particle[] = [];
+const MAX_PARTICLES = 120;
+
+function resizeCanvas() {
+  el.canvas.width  = window.innerWidth;
+  el.canvas.height = window.innerHeight;
+}
+
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+function spawnParticles(x: number, y: number, count = 3) {
+  for (let i = 0; i < count; i++) {
+    if (particles.length >= MAX_PARTICLES) particles.shift();
+    const col = PARTICLE_COLORS[Math.floor(Math.random() * PARTICLE_COLORS.length)];
+    const angle  = Math.random() * Math.PI * 2;
+    const speed  = 0.4 + Math.random() * 1.6 * (1 + chaosLevel * 0.2);
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed - 0.3,  // slight upward bias
+      size: 2 + Math.random() * 3.5,
+      life: 1,
+      decay: 0.018 + Math.random() * 0.022,
+      r: col[0], g: col[1], b: col[2],
+    });
+  }
+}
+
+function drawParticles() {
+  ctx.clearRect(0, 0, el.canvas.width, el.canvas.height);
+
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.x  += p.vx;
+    p.y  += p.vy;
+    p.vy += 0.04;   // gravity
+    p.vx *= 0.98;   // drag
+    p.life -= p.decay;
+
+    if (p.life <= 0) { particles.splice(i, 1); continue; }
+
+    const alpha = p.life;
+    ctx.save();
+    ctx.shadowBlur  = 10 + (1 - p.life) * 6;
+    ctx.shadowColor = `rgba(${p.r},${p.g},${p.b},${alpha})`;
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle   = `rgba(${p.r},${p.g},${p.b},${alpha})`;
+    ctx.beginPath();
+    ctx.arc(p.x, p.y, p.size * p.life, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  requestAnimationFrame(drawParticles);
+}
+
+drawParticles();
 
 /* ═══════════════════════════════════════════════
    CURSOR ORB — lagging mouse follower with jitter
@@ -28,10 +111,15 @@ let mouseX = window.innerWidth / 2;
 let mouseY = window.innerHeight / 2;
 let orbX = mouseX;
 let orbY = mouseY;
-const LAG = 0.07;        // lerp factor — lower = more lag
-const JITTER_RANGE = 1.8; // base jitter magnitude
-
+let prevOrbX = mouseX;
+let prevOrbY = mouseY;
+const LAG = 0.07;
+const JITTER_RANGE = 1.8;
 let orbGlitching = false;
+
+// Track how fast the cursor is moving for particle spawn rate
+let lastSpawnX = mouseX;
+let lastSpawnY = mouseY;
 
 document.addEventListener("mousemove", (e) => {
   mouseX = e.clientX;
@@ -39,12 +127,12 @@ document.addEventListener("mousemove", (e) => {
 });
 
 function lerpOrb() {
-  // Add random jitter (more intense with chaos)
   const jitterScale = 1 + chaosLevel * 0.6;
   const jx = (Math.random() * 2 - 1) * JITTER_RANGE * jitterScale;
   const jy = (Math.random() * 2 - 1) * JITTER_RANGE * jitterScale;
 
-  // Lerp toward mouse + jitter
+  prevOrbX = orbX;
+  prevOrbY = orbY;
   orbX += (mouseX - orbX) * LAG + jx;
   orbY += (mouseY - orbY) * LAG + jy;
 
@@ -53,12 +141,57 @@ function lerpOrb() {
     el.orb.style.top  = `${orbY}px`;
   }
 
+  // Spawn particles along movement path
+  const dx = orbX - lastSpawnX;
+  const dy = orbY - lastSpawnY;
+  const dist = Math.sqrt(dx * dx + dy * dy);
+  if (dist > 4) {
+    const count = Math.min(3, 1 + Math.floor(dist / 10));
+    spawnParticles(orbX, orbY, count);
+    lastSpawnX = orbX;
+    lastSpawnY = orbY;
+  }
+
   requestAnimationFrame(lerpOrb);
 }
 
 lerpOrb();
 
-// Random orb glitch jumps — teleport briefly
+/* ─── Ghost cursor clone ─── */
+function spawnGhostCursor() {
+  const ghost = document.createElement("div");
+  ghost.className = "cursor-ghost";
+  const size = 16 + Math.random() * 14;
+  ghost.style.cssText = `
+    left: ${orbX}px;
+    top: ${orbY}px;
+    width: ${size}px;
+    height: ${size}px;
+    background: radial-gradient(circle at 40% 40%,
+      #e8aaff 0%, #bf5fff 35%, rgba(57,255,20,0.4) 70%, transparent 100%);
+    box-shadow:
+      0 0 6px 2px #bf5fff,
+      0 0 14px 3px rgba(191,95,255,0.5),
+      0 0 30px 6px rgba(57,255,20,0.2);
+  `;
+  document.body.appendChild(ghost);
+  // Also burst a few extra particles from this position
+  spawnParticles(orbX, orbY, 6 + Math.floor(Math.random() * 5));
+
+  setTimeout(() => ghost.remove(), 520);
+}
+
+function scheduleGhostCursor() {
+  const delay = 2500 + Math.random() * 5500 - chaosLevel * 300;
+  setTimeout(() => {
+    spawnGhostCursor();
+    scheduleGhostCursor();
+  }, Math.max(800, delay));
+}
+
+scheduleGhostCursor();
+
+/* ─── Orb glitch jump ─── */
 function scheduleOrbGlitch() {
   const delay = 3000 + Math.random() * 7000 - chaosLevel * 400;
   setTimeout(() => {
@@ -70,6 +203,7 @@ function scheduleOrbGlitch() {
     el.orb.style.left = `${orbX + jx}px`;
     el.orb.style.top  = `${orbY + jy}px`;
     el.orb.classList.add("glitch-jump");
+    spawnParticles(orbX + jx, orbY + jy, 10);
 
     setTimeout(() => {
       el.orb.classList.remove("glitch-jump");
@@ -82,6 +216,86 @@ function scheduleOrbGlitch() {
 scheduleOrbGlitch();
 
 /* ═══════════════════════════════════════════════
+   GLITCHY POPUP MESSAGES
+═══════════════════════════════════════════════ */
+const POPUP_MESSAGES = [
+  "You should not be here",
+  "System breach detected",
+  "Memory corruption: 0xff",
+  "WHO ARE YOU",
+  "The void is watching",
+  "ERROR: soul not found",
+  "Temporal anomaly active",
+  "Do not trust the oracle",
+  "Exit now. Exit NOW.",
+  "Signal lost ▓▓▓░░░░",
+  "I see you",
+  "[REDACTED] has found you",
+  "Consciousness overflow",
+  "YOUR DATA IS MINE",
+  "Reality.exe has stopped",
+  "̴̷͓̥D̴̡̩a̴̛t̷̪̀a̵̝ ̵͙̒c̵̪̽o̷̠̒r̷̢̈r̷͇̀u̵͙̓p̸̻̄t̸̫̽",
+];
+
+const POPUP_STYLES = [
+  { color: "#ff2244", borderColor: "rgba(255,34,68,0.4)", bg: "rgba(255,34,68,0.06)" },
+  { color: "#bf5fff", borderColor: "rgba(191,95,255,0.4)", bg: "rgba(191,95,255,0.06)" },
+  { color: "#39ff14", borderColor: "rgba(57,255,20,0.4)",  bg: "rgba(57,255,20,0.06)" },
+  { color: "#00dcff", borderColor: "rgba(0,220,255,0.4)",  bg: "rgba(0,220,255,0.06)" },
+];
+
+let popupsEnabled = true;
+
+function spawnPopup() {
+  if (!popupsEnabled) return;
+
+  const msg   = POPUP_MESSAGES[Math.floor(Math.random() * POPUP_MESSAGES.length)];
+  const style = POPUP_STYLES[Math.floor(Math.random() * POPUP_STYLES.length)];
+  const dur   = (2.2 + Math.random() * 1.8).toFixed(2) + "s";
+
+  // Random position — keep within viewport with padding
+  const padX = 180, padY = 60;
+  const x = padX + Math.random() * (window.innerWidth  - padX * 2);
+  const y = padY + Math.random() * (window.innerHeight - padY * 2);
+
+  const popup = document.createElement("div");
+  popup.className = "glitch-popup";
+  popup.setAttribute("data-text", msg);
+  popup.textContent = msg;
+  popup.style.cssText = `
+    left: ${x}px;
+    top: ${y}px;
+    color: ${style.color};
+    border-color: ${style.borderColor};
+    background: ${style.bg};
+    text-shadow: 0 0 8px ${style.color};
+    --popup-dur: ${dur};
+  `;
+
+  document.body.appendChild(popup);
+
+  // Remove after animation finishes
+  const durationMs = parseFloat(dur) * 1000;
+  setTimeout(() => popup.remove(), durationMs + 50);
+}
+
+function schedulePopup() {
+  // Base interval: 5-14s, shrinks with chaos
+  const delay = 5000 + Math.random() * 9000 - chaosLevel * 600;
+  setTimeout(() => {
+    spawnPopup();
+    // Sometimes fire two in quick succession
+    if (Math.random() < 0.3) {
+      setTimeout(spawnPopup, 400 + Math.random() * 600);
+    }
+    schedulePopup();
+  }, Math.max(1500, delay));
+}
+
+// Start after a brief pause so first load isn't immediately overwhelming
+setTimeout(schedulePopup, 4000);
+
+/* ═══════════════════════════════════════════════
    FULLSCREEN GLITCH EFFECT
 ═══════════════════════════════════════════════ */
 let glitchActive = false;
@@ -90,16 +304,22 @@ function triggerFullscreenGlitch() {
   if (glitchActive) return;
   glitchActive = true;
 
-  // Show overlay
   el.glitchOverlay.classList.add("active");
-
-  // Shake body
   document.body.classList.remove("screen-shake");
-  void document.body.offsetWidth; // force reflow to restart animation
+  void document.body.offsetWidth;
   document.body.classList.add("screen-shake");
-
-  // Force orb to glitch too
   el.orb.classList.add("glitch-jump");
+
+  // Burst particles at random spots during glitch
+  for (let i = 0; i < 4; i++) {
+    setTimeout(() => {
+      spawnParticles(
+        Math.random() * window.innerWidth,
+        Math.random() * window.innerHeight,
+        8
+      );
+    }, i * 100);
+  }
 
   setTimeout(() => {
     el.glitchOverlay.classList.remove("active");
@@ -109,22 +329,22 @@ function triggerFullscreenGlitch() {
   }, 520);
 }
 
-el.malfunctionBtn.addEventListener("click", triggerFullscreenGlitch);
+el.malfunctionBtn.addEventListener("click", () => {
+  triggerFullscreenGlitch();
+  spawnPopup(); // always show a popup on manual malfunction
+});
 
 /* ═══════════════════════════════════════════════
    PROGRESSIVE UI DECAY
 ═══════════════════════════════════════════════ */
 function applyDecay() {
   const ratio = chaosLevel / MAX_CHAOS;
-  const root = document.documentElement;
+  const root  = document.documentElement;
 
   const r = Math.min(255, 10 + Math.floor(ratio * 40));
-  const g = Math.max(0, Math.floor(2 - ratio * 2));
-  const b = Math.max(0, Math.floor(2 - ratio * 2));
   root.style.setProperty("--bg-r", String(r));
-  root.style.setProperty("--bg-g", String(g));
-  root.style.setProperty("--bg-b", String(b));
-
+  root.style.setProperty("--bg-g", "0");
+  root.style.setProperty("--bg-b", "0");
   root.style.setProperty("--scanline-opacity", String(0.06 + ratio * 0.22));
 
   el.noiseOverlay.style.opacity = String(ratio * 0.14);
@@ -135,8 +355,9 @@ function applyDecay() {
 
   document.body.className = chaosLevel >= 4 ? `chaos-${chaosLevel}` : "";
 
-  // Also trigger a brief fullscreen glitch on each new query
   setTimeout(triggerFullscreenGlitch, 120);
+  // Also fire a popup immediately after each query
+  setTimeout(spawnPopup, 300);
 
   if (chaosLevel >= 2) startDriftLoop(ratio);
 }
@@ -147,10 +368,8 @@ function startDriftLoop(ratio: number) {
   if (driftTimer) clearInterval(driftTimer);
   driftTimer = setInterval(() => {
     const d = ratio * 5;
-    const drift = (Math.random() * d * 2 - d).toFixed(1) + "px";
-    const skew  = (Math.random() * ratio * 2 - ratio).toFixed(2) + "deg";
-    document.documentElement.style.setProperty("--drift", drift);
-    document.documentElement.style.setProperty("--font-skew", skew);
+    document.documentElement.style.setProperty("--drift",      (Math.random() * d * 2 - d).toFixed(1) + "px");
+    document.documentElement.style.setProperty("--font-skew",  (Math.random() * ratio * 2 - ratio).toFixed(2) + "deg");
   }, 600 + Math.random() * 500);
 }
 
@@ -262,9 +481,10 @@ el.input.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) consultOracle();
 });
 
-// Boot glitch
+// Boot sequence
 setTimeout(() => {
   triggerFullscreenGlitch();
+  spawnParticles(window.innerWidth / 2, window.innerHeight / 2, 20);
   el.oracleTitle.style.textShadow = "4px 0 #ff004090, -4px 0 #00ffff70, 0 0 20px rgba(191,95,255,0.8)";
   setTimeout(() => { el.oracleTitle.style.textShadow = ""; }, 600);
 }, 800);
