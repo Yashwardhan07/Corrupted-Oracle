@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1" />
+  <title>GLITCH ORACLE</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=VT323:wght@400&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-r: 10;
+      --bg-g: 0;
+      --bg-b: 0;
+      --accent: #ff963c;
+      --scanline-opacity: 0.06;
+      --drift: 0px;
+      --font-skew: 0deg;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    html, body {
+      width: 100%;
+      min-height: 100vh;
+      background: rgb(var(--bg-r), var(--bg-g), var(--bg-b));
+      color: #e0e0e0;
+      font-family: 'Share Tech Mono', 'Courier New', monospace;
+      overflow-x: hidden;
+      transition: background 1.2s ease;
+    }
+
+    /* CRT scanlines */
+    body::before {
+      content: '';
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 9999;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0,0,0,var(--scanline-opacity)) 2px,
+        rgba(0,0,0,var(--scanline-opacity)) 4px
+      );
+    }
+
+    /* Vignette */
+    body::after {
+      content: '';
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 9998;
+      background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.8) 100%);
+    }
+
+    .noise-overlay {
+      position: fixed;
+      top: 0; left: 0; width: 100%; height: 100%;
+      pointer-events: none;
+      z-index: 9997;
+      opacity: 0;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.5'/%3E%3C/svg%3E");
+      background-size: 128px 128px;
+      mix-blend-mode: overlay;
+      transition: opacity 0.8s;
+    }
+
+    .container {
+      max-width: 700px;
+      margin: 0 auto;
+      padding: 56px 24px 80px;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 44px;
+      position: relative;
+      transform: translateX(var(--drift));
+      transition: transform 0.3s;
+    }
+
+    /* ── HEADER ── */
+    .header { text-align: center; }
+
+    .sigil {
+      width: 88px; height: 88px;
+      margin: 0 auto 12px;
+      animation: sigilSpin 24s linear infinite;
+    }
+
+    @keyframes sigilSpin {
+      to { transform: rotate(360deg); }
+    }
+
+    .oracle-title {
+      font-family: 'VT323', monospace;
+      font-size: clamp(3.2rem, 9vw, 5.2rem);
+      color: #ff963c;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      line-height: 1;
+      display: inline-block;
+      transform: skewX(var(--font-skew));
+      transition: transform 0.4s;
+      animation: titleFlicker 7s infinite;
+      position: relative;
+    }
+
+    @keyframes titleFlicker {
+      0%, 94%, 100% { opacity: 1; }
+      95% { opacity: 0.6; }
+      96% { opacity: 1; }
+      97.5% { opacity: 0.3; }
+      98% { opacity: 1; }
+    }
+
+    .oracle-subtitle {
+      font-size: 0.65rem;
+      letter-spacing: 0.45em;
+      color: #ff963c77;
+      margin-top: 10px;
+      text-transform: uppercase;
+      animation: subFlicker 5s infinite 1.5s;
+    }
+
+    @keyframes subFlicker {
+      0%, 88%, 100% { opacity: 1; }
+      89% { opacity: 0; }
+      90% { opacity: 1; }
+    }
+
+    .chaos-counter {
+      font-size: 0.6rem;
+      letter-spacing: 0.3em;
+      color: #ff444466;
+      margin-top: 6px;
+      display: none;
+    }
+
+    /* ── INPUT ── */
+    .input-section {
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .input-label {
+      font-size: 0.62rem;
+      letter-spacing: 0.38em;
+      color: #ff963c88;
+      text-transform: uppercase;
+    }
+
+    .question-input {
+      width: 100%;
+      background: rgba(255,150,60,0.035);
+      border: 1px solid #ff963c33;
+      color: #e0e0e0;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.95rem;
+      padding: 15px 16px;
+      resize: none;
+      outline: none;
+      caret-color: #ff963c;
+      min-height: 80px;
+      transition: border-color 0.3s, background 0.3s, box-shadow 0.3s;
+    }
+
+    .question-input:focus {
+      border-color: #ff963c88;
+      background: rgba(255,150,60,0.06);
+      box-shadow: 0 0 24px rgba(255,150,60,0.08);
+    }
+
+    .question-input::placeholder { color: #ff963c2a; }
+
+    .btn-row {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .consult-btn {
+      background: transparent;
+      border: 1px solid #ff963c;
+      color: #ff963c;
+      font-family: 'Share Tech Mono', monospace;
+      font-size: 0.82rem;
+      letter-spacing: 0.3em;
+      text-transform: uppercase;
+      padding: 13px 28px;
+      cursor: pointer;
+      position: relative;
+      overflow: hidden;
+      transition: background 0.2s, box-shadow 0.2s, transform 0.1s;
+    }
+
+    .consult-btn:hover:not(:disabled) {
+      background: rgba(255,150,60,0.1);
+      box-shadow: 0 0 28px rgba(255,150,60,0.2), inset 0 0 20px rgba(255,150,60,0.05);
+    }
+
+    .consult-btn:active:not(:disabled) { transform: scale(0.97); }
+    .consult-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .loading-msg {
+      font-size: 0.65rem;
+      letter-spacing: 0.3em;
+      color: #ff963c77;
+      display: none;
+      animation: loadBlink 0.9s infinite;
+    }
+
+    .loading-msg.active { display: block; }
+
+    @keyframes loadBlink {
+      0%, 100% { opacity: 0.2; }
+      50% { opacity: 1; }
+    }
+
+    .error-msg {
+      font-size: 0.68rem;
+      color: #ff4444;
+      letter-spacing: 0.18em;
+      display: none;
+    }
+
+    .error-msg.visible { display: block; }
+
+    /* ── PROPHECY ── */
+    .prophecy-section {
+      width: 100%;
+      display: none;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .prophecy-section.visible { display: flex; }
+
+    .prophecy-divider {
+      width: 100%;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, #ff963c44, transparent);
+    }
+
+    .prophecy-label {
+      font-size: 0.58rem;
+      letter-spacing: 0.42em;
+      color: #ff444455;
+      text-transform: uppercase;
+    }
+
+    .prophecy-text {
+      font-family: 'VT323', monospace;
+      font-size: clamp(1.25rem, 3vw, 1.55rem);
+      line-height: 1.55;
+      color: #e0e0e0;
+      padding: 18px 20px;
+      border-left: 2px solid #ff963c33;
+      position: relative;
+      min-height: 60px;
+    }
+
+    /* RGB-split glitch on text */
+    .prophecy-text.glitching {
+      animation: glitchMain 0.07s steps(1) infinite;
+    }
+
+    @keyframes glitchMain {
+      0%   { text-shadow: 2px 0 #ff004060, -2px 0 #00ffff50; transform: translate(0,0); }
+      20%  { text-shadow: -3px 0 #ff004080, 3px 0 #00ffff60; transform: translate(-2px, 1px); }
+      40%  { text-shadow: 2px 0 #ff004060, -2px 0 #00ffff40; transform: translate(1px, -1px); }
+      60%  { text-shadow: -2px 0 #ff004070, 2px 0 #00ffff50; transform: translate(-1px, 2px); }
+      80%  { text-shadow: 3px 0 #ff004080, -3px 0 #00ffff60; transform: translate(2px, -2px); }
+      100% { text-shadow: 2px 0 #ff004060, -2px 0 #00ffff50; transform: translate(0,0); }
+    }
+
+    .prophecy-text::before,
+    .prophecy-text::after {
+      content: attr(data-text);
+      position: absolute;
+      top: 18px; left: 20px;
+      width: calc(100% - 40px);
+      pointer-events: none;
+      font-family: 'VT323', monospace;
+      font-size: inherit;
+      line-height: 1.55;
+      opacity: 0;
+    }
+
+    .prophecy-text.glitching::before {
+      color: #ff004066;
+      opacity: 1;
+      animation: glitchBefore 0.07s steps(1) infinite;
+    }
+
+    .prophecy-text.glitching::after {
+      color: #00ffff55;
+      opacity: 1;
+      animation: glitchAfter 0.07s steps(1) infinite;
+    }
+
+    @keyframes glitchBefore {
+      0%   { transform: translate(3px, 0);  clip-path: polygon(0 15%, 100% 15%, 100% 35%, 0 35%); }
+      33%  { transform: translate(-2px, 1px); clip-path: polygon(0 60%, 100% 60%, 100% 75%, 0 75%); }
+      66%  { transform: translate(1px,-1px); clip-path: polygon(0 80%, 100% 80%, 100% 100%, 0 100%); }
+      100% { transform: translate(3px, 0);  clip-path: polygon(0 0, 100% 0, 100% 15%, 0 15%); }
+    }
+
+    @keyframes glitchAfter {
+      0%   { transform: translate(-3px, 0); clip-path: polygon(0 65%, 100% 65%, 100% 80%, 0 80%); }
+      33%  { transform: translate(2px,-1px); clip-path: polygon(0 0, 100% 0, 100% 20%, 0 20%); }
+      66%  { transform: translate(-1px, 1px); clip-path: polygon(0 40%, 100% 40%, 100% 58%, 0 58%); }
+      100% { transform: translate(-3px, 0); clip-path: polygon(0 85%, 100% 85%, 100% 100%, 0 100%); }
+    }
+
+    /* ── HISTORY ── */
+    .history-section { width: 100%; display: none; }
+    .history-section.visible { display: block; }
+
+    .history-label {
+      font-size: 0.54rem;
+      letter-spacing: 0.42em;
+      color: #ff963c2a;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+
+    .history-item {
+      font-size: 0.72rem;
+      padding: 7px 0;
+      border-bottom: 1px solid #ff963c0f;
+      line-height: 1.5;
+    }
+
+    .history-item .q { color: #ff963c44; }
+    .history-item .a { color: #ff963c2a; margin-top: 2px; }
+
+    /* ── HIGH CHAOS body filter ── */
+    body.chaos-4 { animation: chaosPulse 0.5s steps(1) infinite; }
+    body.chaos-5 { animation: chaosPulse 0.18s steps(1) infinite; }
+
+    @keyframes chaosPulse {
+      0%,89% {}
+      90% { filter: hue-rotate(12deg) brightness(1.15); }
+      93% { filter: hue-rotate(-8deg) brightness(0.9); }
+      96% { filter: hue-rotate(20deg) saturate(1.5); }
+      100% { filter: none; }
+    }
+
+    ::-webkit-scrollbar { width: 4px; }
+    ::-webkit-scrollbar-thumb { background: #ff963c33; }
+  </style>
+</head>
+<body>
+  <div class="noise-overlay" id="noiseOverlay"></div>
+
+  <div class="container" id="container">
+    <header class="header">
+      <div class="sigil" aria-hidden="true">
+        <svg viewBox="0 0 100 100" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <circle cx="50" cy="50" r="46" stroke="#ff963c" stroke-width="0.5" stroke-dasharray="5 3" opacity="0.45"/>
+          <circle cx="50" cy="50" r="32" stroke="#ff963c" stroke-width="0.4" opacity="0.35"/>
+          <ellipse cx="50" cy="50" rx="9" ry="20" fill="#ff963c18" stroke="#ff963c" stroke-width="0.9"/>
+          <ellipse cx="50" cy="50" rx="20" ry="9" fill="none" stroke="#ff963c" stroke-width="0.4" opacity="0.3"/>
+          <circle cx="50" cy="50" r="4.5" fill="#ff963c"/>
+          <circle cx="50" cy="50" r="2" fill="#0a0000"/>
+          <line x1="4" y1="50" x2="96" y2="50" stroke="#ff963c" stroke-width="0.35" opacity="0.25"/>
+          <line x1="50" y1="4" x2="50" y2="96" stroke="#ff963c" stroke-width="0.35" opacity="0.25"/>
+          <line x1="17" y1="17" x2="83" y2="83" stroke="#ff963c" stroke-width="0.25" opacity="0.18"/>
+          <line x1="83" y1="17" x2="17" y2="83" stroke="#ff963c" stroke-width="0.25" opacity="0.18"/>
+        </svg>
+      </div>
+      <h1 class="oracle-title" id="oracleTitle">GLITCH ORACLE</h1>
+      <p class="oracle-subtitle">∷ CORRUPTED DIVINATION SYSTEM v0.∅∅1 ∷</p>
+      <p class="chaos-counter" id="chaosCounter"></p>
+    </header>
+
+    <section class="input-section">
+      <div class="input-label">&gt;&gt; SUBMIT YOUR QUERY TO THE VOID</div>
+      <textarea
+        id="questionInput"
+        class="question-input"
+        placeholder="What do you wish to know? The Oracle sees all... and nothing."
+        maxlength="500"
+        rows="3"
+      ></textarea>
+      <div class="btn-row">
+        <button id="consultBtn" class="consult-btn">⟁ CONSULT THE ORACLE</button>
+        <span id="loadingMsg" class="loading-msg">▓ ACCESSING THE FRACTURED BEYOND ▓</span>
+      </div>
+      <div id="errorMsg" class="error-msg"></div>
+    </section>
+
+    <section class="prophecy-section" id="prophecySection">
+      <div class="prophecy-divider"></div>
+      <div class="prophecy-label">&gt;&gt; TRANSMISSION RECEIVED [INTEGRITY: COMPROMISED]</div>
+      <div class="prophecy-text" id="prophecyText" data-text=""></div>
+    </section>
+
+    <section class="history-section" id="historySection">
+      <div class="history-label">&gt;&gt; CORRUPTED MEMORY FRAGMENTS:</div>
+      <div id="historyList"></div>
+    </section>
+  </div>
+
+  <script type="module" src="/src/oracle.ts"></script>
+</body>
+</html>

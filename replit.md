@@ -1,45 +1,61 @@
-# [Project name]
+# Glitch Oracle
 
-_Replace the heading above with the project's name, and this line with one sentence describing what this app does for users._
+A corrupted AI fortune teller — users ask questions and receive cryptic, fragmented prophecies with progressive UI decay effects.
 
 ## Run & Operate
 
-- `pnpm --filter @workspace/api-server run dev` — run the API server (port 5000)
+- `pnpm --filter @workspace/api-server run dev` — run the API server (port 8080)
+- `pnpm --filter @workspace/glitch-oracle run dev` — run the frontend (port 24039)
 - `pnpm run typecheck` — full typecheck across all packages
 - `pnpm run build` — typecheck + build all packages
 - `pnpm --filter @workspace/api-spec run codegen` — regenerate API hooks and Zod schemas from the OpenAPI spec
-- `pnpm --filter @workspace/db run push` — push DB schema changes (dev only)
-- Required env: `DATABASE_URL` — Postgres connection string
+- Required env: `AI_INTEGRATIONS_ANTHROPIC_BASE_URL`, `AI_INTEGRATIONS_ANTHROPIC_API_KEY` — auto-set by Replit AI integration
 
 ## Stack
 
 - pnpm workspaces, Node.js 24, TypeScript 5.9
+- Frontend: Vite (no React — pure HTML/CSS/Vanilla TypeScript)
 - API: Express 5
-- DB: PostgreSQL + Drizzle ORM
-- Validation: Zod (`zod/v4`), `drizzle-zod`
-- API codegen: Orval (from OpenAPI spec)
-- Build: esbuild (CJS bundle)
+- AI: Anthropic claude-sonnet-4-6 via Replit AI Integrations (`@workspace/integrations-anthropic-ai`)
+- DB: PostgreSQL + Drizzle ORM (provisioned but not used yet)
 
 ## Where things live
 
-_Populate as you build — short repo map plus pointers to the source-of-truth file for DB schema, API contracts, theme files, etc._
+- `artifacts/glitch-oracle/index.html` — full HTML/CSS UI (CRT scanlines, sigil, input, prophecy display)
+- `artifacts/glitch-oracle/src/oracle.ts` — vanilla TS entry: API calls, chaos decay, glitch animation
+- `artifacts/api-server/src/routes/oracle.ts` — POST `/api/oracle` — proxies to Anthropic, returns prophecy
+- `lib/integrations-anthropic-ai/` — Replit Anthropic integration client
 
 ## Architecture decisions
 
-_Populate as you build — non-obvious choices a reader couldn't infer from the code (3-5 bullets)._
+- No React — frontend is pure HTML/CSS/TypeScript served by Vite as a static module; keeps the "vanilla JS" spirit while using the monorepo toolchain
+- Backend proxy required — Anthropic blocks direct browser→API calls (CORS), so the Express server acts as a thin proxy
+- Replit AI Integrations for Anthropic — no user API key needed; billed to Replit credits
+- Progressive chaos state stored in-memory in oracle.ts — no persistence needed for a demo
+- CRT effects via CSS only: scanline overlay via `repeating-linear-gradient`, RGB split via `::before`/`::after` pseudo-elements with `clip-path` animation
 
 ## Product
 
-_Describe the high-level user-facing capabilities of this app once they exist._
+- User types a question, clicks "Consult the Oracle"
+- Claude returns a short cryptic prophecy (≤4 sentences, fragmented fortune-teller style)
+- Response is typed out character-by-character with RGB-split glitch animation
+- Each query increments a chaos counter (max 5): background darkens/reddens, scanlines intensify, layout drifts, fonts skew
+- History of recent consultations shown below
 
 ## User preferences
 
-_Populate as you build — explicit user instructions worth remembering across sessions._
+- HTML/CSS/Vanilla JS (no React frameworks in the frontend)
+- Model: claude-sonnet-4-6 (claude-sonnet-4-20250514 not available via Replit integration)
+- No auth, no database for user data — demo-ready on first load
+- Dark background #0a0000, accent #ff963c, VT323 + Share Tech Mono fonts
 
 ## Gotchas
 
-_Populate as you build — sharp edges, "always run X before Y" rules._
+- The API server must be restarted after any route changes (`artifacts/api-server`)
+- Anthropic env vars are auto-managed — never set them manually
+- `import.meta.env.BASE_URL` is available in the Vite module script for path-aware routing
 
 ## Pointers
 
 - See the `pnpm-workspace` skill for workspace structure, TypeScript setup, and package details
+- See `ai-integrations-anthropic` skill for Anthropic integration usage
